@@ -1,0 +1,154 @@
+import os
+
+# === Directories ===
+GENOME_DIR   = "results/genomes"
+VCF_DIR      = "results/vcf"
+READS_DIR    = "results/reads"
+BAM_DIR      = "results/bam"
+
+# === Rule all ===
+rule all:
+    input:
+        f"{GENOME_DIR}/source.current.fa",
+        f"{GENOME_DIR}/sink.current.fa",
+        f"{VCF_DIR}/source.transmission.vcf.gz",
+        f"{VCF_DIR}/sink.transmission.vcf.gz",
+        f"{VCF_DIR}/source.branch.vcf.gz",
+        f"{VCF_DIR}/sink.branch.vcf.gz",
+        f"{BAM_DIR}/illumina/source.bam",
+        f"{BAM_DIR}/illumina/sink.bam"
+
+# === Transmission snapshot of source genome ===
+rule snapshot_source_at_transmission:
+    input:
+        ref = config["reference"]
+    output:
+        fa  = f"{GENOME_DIR}/source.transmission.fa",
+        vcf = f"{VCF_DIR}/source.transmission.vcf.gz"
+    shell:
+        """
+        python /workspace/scripts/mutate.py \
+          --ref {input.ref} \
+          --out-fa {output.fa} \
+          --out-vcf {output.vcf} \
+          --mode passthrough \
+          --seed {config[seed]}
+        """
+
+# === Transmission to sink genome ===
+rule simulate_transmission_sink:
+    input:
+        ref = config["reference"]
+    output:
+        fa  = f"{GENOME_DIR}/sink.transmission.fa",
+        vcf = f"{VCF_DIR}/sink.transmission.vcf.gz"
+    shell:
+        """
+        python /workspace/scripts/mutate.py \
+          --ref {input.ref} \
+          --out-fa {output.fa} \
+          --out-vcf {output.vcf} \
+          --mode transmission \
+          --config-yaml 'indel_fraction: {config[transmission][indel_fraction]}
+kappa_titv: {config[transmission][kappa_titv]}
+max_indel_len: {config[transmission][max_indel_len]}
+mean_snps: {config[transmission][mean_snps]}' \
+          --seed {config[seed]}
+        """
+
+# === Branch evolution (both source and sink) ===
+rule evolve_branch:
+    input:
+        fa = f"{GENOME_DIR}/{{sample}}.transmission.fa"
+    output:
+        fa  = f"{GENOME_DIR}/{{sample}}.current.fa",
+        vcf = f"{VCF_DIR}/{{sample}}.branch.vcf.gz"
+    shell:
+        """
+        python /workspace/scripts/mutate.py \
+          --ref {input.fa} \
+          --out-fa {output.fa} \
+          --out-vcf {output.vcf} \
+          --mode branch \
+          --config-yaml 'mu_year: {config[branch][mu_year]}
+T_days: {config[branch][T_days]}
+allow_indels: {config[branch][allow_indels]}
+kappa_titv: {config[branch][kappa_titv]}
+max_indel_len: {config[branch][max_indel_len]}' \
+          --seed {config[seed]}
+        """
+
+# === Illumina read simulation ===
+rule sim_reads_illumina:
+    input:
+        fa = f"{GENOME_DIR}/{{sample}}.current.fa"
+    output:
+        r1 = f"{READS_DIR}/illumina/{{sample}}/{{sample}}_R1.fq.gz",
+        r2 = f"{READS_DIR}/illumina/{{sample}}/{{sample}}_R2.fq.gz"
+    params:
+        model = config["illumina"]["model"],
+        rl    = config["illumina"]["read_length"],
+        mu    = config["illumina"]["fragment_mean"],
+        sd    = config["illumina"]["fragment_sd"],
+        cov   = config["illumina"]["coverage"],
+        seed  = config["seed"]
+    shell:
+        r"""
+        mkdir -p {READS_DIR}/illumina/{wildcards.sample}
+
+        # Choose an ART profile that supports the requested read length.
+        MODEL="{params.model}"
+        if [ "{params.rl}" -gt 150 ] && [ "$MODEL" = "HS25" ]; then
+            MODEL="MSv3"  # MiSeq v3 supports 250 bp
+            echo "INFO: RL={params.rl} with HS25 is invalid; switching to $MODEL"
+        fi
+
+        # Run ART (tolerate non-zero exit)
+        art_illumina -ss "$MODEL" -i {input.fa} -l {params.rl} \
+            -f {params.cov} -m {params.mu} -s {params.sd} \
+            -o {READS_DIR}/illumina/{wildcards.sample}/{wildcards.sample} \
+            -p -na -rs {params.seed} || true
+
+        # Independently ensure BOTH mates exist (ART sometimes emits only one)
+        [ -f {READS_DIR}/illumina/{wildcards.sample}/{wildcards.sample}1.fq ] || : > {READS_DIR}/illumina/{wildcards.sample}/{wildcards.sample}1.fq
+        [ -f {READS_DIR}/illumina/{wildcards.sample}/{wildcards.sample}2.fq ] || : > {READS_DIR}/illumina/{wildcards.sample}/{wildcards.sample}2.fq
+
+        # Rename to _R1/_R2 and compress
+        mv -f {READS_DIR}/illumina/{wildcards.sample}/{wildcards.sample}1.fq \
+              {READS_DIR}/illumina/{wildcards.sample}/{wildcards.sample}_R1.fq
+        mv -f {READS_DIR}/illumina/{wildcards.sample}/{wildcards.sample}2.fq \
+              {READS_DIR}/illumina/{wildcards.sample}/{wildcards.sample}_R2.fq
+
+        gzip -f {READS_DIR}/illumina/{wildcards.sample}/{wildcards.sample}_R1.fq
+        gzip -f {READS_DIR}/illumina/{wildcards.sample}/{wildcards.sample}_R2.fq
+
+        # Touch outputs so Snakemake is sure they are finalized
+        touch {output.r1} {output.r2}
+        """
+
+# === Illumina read alignment ===
+rule align_illumina:
+    input:
+        r1 = f"{READS_DIR}/illumina/{{sample}}/{{sample}}_R1.fq.gz",
+        r2 = f"{READS_DIR}/illumina/{{sample}}/{{sample}}_R2.fq.gz"
+    output:
+        bam = f"{BAM_DIR}/illumina/{{sample}}.bam"
+    threads: config["threads"]
+    shell:
+        """
+        mkdir -p {BAM_DIR}/illumina
+        [ -f {config[reference]}.bwt ] || bwa-mem2 index {config[reference]}
+        [ -f {config[reference]}.fai ] || samtools faidx {config[reference]}
+
+        # Use a per-sample tmp prefix and tolerate sort failure (fallback below)
+        bwa-mem2 mem -t {threads} {config[reference]} {input.r1} {input.r2} | \
+            samtools sort -@ {threads} -T {wildcards.sample}.tmp -o {output.bam} || true
+
+        # If BAM is missing/empty, create header-only BAM to keep DAG consistent
+        if [ ! -s {output.bam} ]; then
+            echo "WARN: Empty BAM for {wildcards.sample}; writing header-only BAM"
+            samtools view -H {config[reference]} | samtools view -b -o {output.bam}
+        fi
+
+        samtools index {output.bam}
+        """

@@ -1,0 +1,36 @@
+Release validation (sanitised copy, 2026-12-11)
+
+Command: python reproduce.py --legacy --outdir <temporary directory>
+PASS: empirical source tables and all 13 pair-level results
+PASS: no empirical data-quality issues
+PASS: Figure 2A and 2B regeneration
+PASS: exact binomial tests (nine nominally significant pairs)
+PASS: Figure 3 per-seed and pooled source tables (160 runs; rtol/atol 1e-10)
+PASS: reference genome SHA256
+PASS: historical partial simulation heatmap regeneration
+PASS: Python syntax (executable .py files)
+PASS: Bash syntax (all .sh and .slurm files, including reconstructed wrappers)
+
+The previously generated reference renderings were excluded from the Interface upload copy on 2026-12-14; numerical outputs and reproduction scripts remain unchanged.
+The legacy heatmap produced a non-fatal Matplotlib tight_layout warning.
+No cluster computations or original raw-read workflows were executed.
+
+Release changes: replaced laboratory identifiers by numbered pseudonyms;
+replaced historical example sample/household names with placeholders;
+parameterised machine-specific external paths; renamed exploratory mixed
+command notes to .txt; added reproduction driver and execution documentation.
+Scientific parameters, ancestry counts and principal simulation inputs were
+not modified. Historical duplicates retained. No private identifier map included.
+
+Release validation environment (distinct from the earlier validation environment):
+Linux-6.18.64-x86_64-with-glibc2.41
+Python 3.13.5
+numpy==2.3.5
+pandas==2.2.3
+scipy==1.17.0
+matplotlib==3.10.8
+biopython==1.86
+
+PASS: final scan of text, binary contents, embedded ZIP members, PDF text/metadata and PNG metadata for known original identifiers and personal path prefixes. No matches.
+PASS: scientific source tables byte-identical to private input except empirical pseudonyms and provenance annotation.
+This targeted scan does not establish irreversible anonymisation or data-sharing authorisation.

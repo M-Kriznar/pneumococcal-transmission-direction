@@ -1,0 +1,307 @@
+# Historical exploratory command notes; not an executable Python or shell pipeline.
+# Example sample and household labels are placeholders; set paths to your own data/tools.
+
+
+
+
+##################################################################
+########################### SAMPLE PREP ##########################
+##################################################################
+
+#	copy raw data to projects/ folder
+#	edit renamefilesfromlist.txt and rename all folders as sampleIDs
+sed -i -e "s/\r//g" renamefilesfromlist.txt
+while read line; do eval mv $line; done < renamefilesfromlist.txt
+
+#	in case didn't name before, bring all files to current directory, rename then move back to relevant directroies
+find . -name "m*" -exec mv "{}" "${EMPIRICAL_WORK_DIR}"/tempdemux/ \;
+#	remove execess looped data
+rm *.bam.fastq.bam.fastq*
+
+#	reference
+bwa index KK0981.fasta
+gatk CreateSequenceDictionary -R KK0981.fasta
+samtools faidx KK0981.fasta
+
+#	get stats on bam files
+bam_stat.py -i EXAMPLE_A.fastq.bam
+samtools depth EXAMPLE_A.fastq.bam | awk '{sum+=$3} END { print "Average = ",sum/NR}'
+#	average =  530.391
+bam_stat.py -i EXAMPLE_A.fastq.bam
+samtools depth EXAMPLE_B.fastq.bam | awk '{sum+=$3} END { print "Average = ",sum/NR}'
+#	average =  287.155
+
+#	go from raw bam files to 
+#	see pacbio_analyze.sh run below for script - script at higher variant calling threshold for consensus MAF50
+#	run in parallel 
+cat dir_list.txt | parallel -j 10 --bar bash pacbio_analyze.sh {}
+
+
+##################################################################
+########################## CONSENSUS #############################
+##################################################################
+
+#	consensus using freebayes with default parameters min-alt-fraction is 0.05 
+#	consolidate all consensus sequences, rename the files, then rename the sequence IDS within fasta files 
+mkdir 0.consensus.fastas
+find . -name "*.bam.fastq.bam.vcf.gz.snps.vcf.gz.consensus.fasta" -exec cp "{}" "${EMPIRICAL_DATA_DIR}"/0.consensus.fastas \;
+
+#	rename specific files to another specific file from list of old names to new names
+#	make a list of old names and new names of the file as text separated by space, indent for next sample, double check list with "vi"
+cd 0.consensus.fastas
+# REMOVE unwanted data
+rm *.bam.fastq.bam.fastq.bam.vcf.gz.snps.vcf.gz.consensus.fasta
+cp "${REFERENCE_FASTA}" ./
+
+# rename sequence name in fasta file as the fasta file name 
+for i in *.fasta; do
+	sed -i "s/^>/>${i}_/" "$i";
+done
+
+cat *.fasta > cat.fasta
+# deleted EXAMPLE_C from MFA
+snp-sites cat.fasta -o cat.snps.fasta
+
+# run iqtree with GTR and alrt branch support 
+iqtree -nt AUTO -s cat.snps.fasta -m GTR -alrt 1000 -o KK0981.fasta_KK0981 
+
+
+
+#	SEROTYPING
+gzip *.fastq
+mkdir serocall
+
+for i in *.fastq.gz; do  
+	python "${SEROCALL_DIR}/serocall" -o serocall/$i $i
+done
+
+for i in *.fastq.gz; do  
+	python "${PNEUMOKITY_DIR}/pneumokity.py" mix -f $i -o ./$i -c ./
+done
+
+
+#	consensus still using freebayes with additional filtering  calling method
+#	method is setting min-alt-fraction and non-overlaping SNPs
+#	freebayes -f ../KK0981.fasta $i.fastq.bam --min-alternate-fraction 0.5 --haplotype-length -1 | vcffilter -f "QUAL > 20" > $i.fastq.bam.maf50.vcf
+#	consolidate all consensus sequences, rename the files, then rename the sequence IDS within fasta files 
+
+mkdir 0.maf50.consensus.fastas
+find . -name "*bam.fastq.bam.maf50.vcf.gz.snps.vcf.gz.consensus.fasta" -exec cp "{}" "${EMPIRICAL_DATA_DIR}"/0.maf50.consensus.fastas \;
+
+#	rename specific files to another specific file from list of old names to new names
+#	make a list of old names and new names of the file as text separated by space, indent for next sample, double check list
+cd 0.maf50.consensus.fastas
+# REMOVE unwanted data
+rm *.bam.fastq.bam.fastq.bam.maf50.vcf.gz.snps.vcf.gz.consensus.fasta
+cp ../KK0981.fasta ./
+cp ../renamefilesfromlist.txt ./
+
+# rename sequence name in fasta file as the fasta file name 
+for i in *.fasta; do
+	sed -i "s/^>/>${i}_/" "$i";
+done
+
+cat *.fasta > cat.fasta
+snp-sites cat.fasta -o cat.snps.fasta
+
+# run iqtree with GTR and alrt branch support 
+iqtree -nt AUTO -s cat.snps.fasta -m GTR -alrt 1000 -o KK0981.fasta_KK0981 
+
+
+##################################################################
+############################# SNIPPY #############################
+##################################################################
+mkdir 0.snippy
+find . -name "*.bam.fastq" -exec cp "{}" "${EMPIRICAL_DATA_DIR}"/0.snippy \;
+cp "${REFERENCE_FASTA}" ./
+
+conda activate snippy
+for i in *.bam.fastq; do 
+snippy --cpus 16 --outdir $i\_snippy --ref KK0981.fasta --se $i
+done
+
+conda deactivate
+mkdir 0.cat_snippyfiles
+
+#	rename snippy outputs
+find . -type f -name "snps.bam" -printf "/%P\n" | while read FILE ; do DIR=$(dirname "$FILE" ); cp ."$FILE" ."$DIR""$DIR".snps.bam; done
+find . -type f -name "snps.filt.vcf" -printf "/%P\n" | while read FILE ; do DIR=$(dirname "$FILE" ); cp ."$FILE" ."$DIR""$DIR".snps.filt.vcf; done
+find . -type f -name "snps.raw.vcf" -printf "/%P\n" | while read FILE ; do DIR=$(dirname "$FILE" ); cp ."$FILE" ."$DIR""$DIR".snps.raw.vcf; done
+find . -type f -name "snps.aligned.fa" -printf "/%P\n" | while read FILE ; do DIR=$(dirname "$FILE" ); cp ."$FILE" ."$DIR""$DIR".snps.aligned.fa; done
+find . -type f -name "snps.consensus.subs.fa" -printf "/%P\n" | while read FILE ; do DIR=$(dirname "$FILE" ); cp ."$FILE" ."$DIR""$DIR".snps.consensus.subs.fa; done
+
+find . -name "*.snps.bam" -exec cp "{}" "${EMPIRICAL_DATA_DIR}"/0.snippy/0.cat_snippyfiles \;
+find . -name "*.snps.filt.vcf" -exec cp "{}" "${EMPIRICAL_DATA_DIR}"/0.snippy/0.cat_snippyfiles \;
+find . -name "*.snps.raw.vcf" -exec cp "{}" "${EMPIRICAL_DATA_DIR}"/0.snippy/0.cat_snippyfiles \;
+find . -name "*.snps.aligned.fa" -exec cp "{}" "${EMPIRICAL_DATA_DIR}"/0.snippy/0.cat_snippyfiles \;
+find . -name "*.snps.consensus.subs.fa" -exec cp "{}" "${EMPIRICAL_DATA_DIR}"/0.snippy/0.cat_snippyfiles \;
+
+cd 0.cat_snippyfiles
+
+#	rename sequence name in fasta file as the fasta file name 
+for i in *.fa; do
+	sed -i "s/^>/>${i}_/" "$i";
+done
+
+cp "${REFERENCE_FASTA}" ./
+cat *.fa > cat.fa
+snp-sites cat.cleaned.fa -o cat.cleaned.snps.fa
+
+# run iqtree with GTR and alrt branch support 
+iqtree -nt AUTO -s cat.cleaned.snps.fa -m GTR -alrt 1000 -o KK0981
+
+
+##################################################################
+########################## PHYLOSCANNER ##########################
+##################################################################
+#	one pair 
+#	within the 0.pairs folder /HOUSEHOLD_EXAMPLE_A_2 - script at lower variant calling threshoold for phyloscanner MAF5
+cat dir_list.txt | parallel -j 10 --bar bash pacbio_analyze_PS.sh {}
+
+#	rename snippy files
+find . -type f -name "snps.filt.vcf" -printf "/%P\n" | while read FILE ; do DIR=$(dirname "$FILE" ); cp ."$FILE" ."$DIR""$DIR".snps.filt.vcf;done
+find . -type f -name "snps.raw.vcf" -printf "/%P\n" | while read FILE ; do DIR=$(dirname "$FILE" ); cp ."$FILE" ."$DIR""$DIR".snps.raw.vcf;done
+find . -type f -name "snps.subs.vcf" -printf "/%P\n" | while read FILE ; do DIR=$(dirname "$FILE" ); cp ."$FILE" ."$DIR""$DIR".snps.subs.vcf;done
+find . -type f -name "snps.bam" -printf "/%P\n" | while read FILE ; do DIR=$(dirname "$FILE" ); cp ."$FILE" ."$DIR""$DIR".snps.bam;done
+find . -type f -name "snps.consensus.fa" -printf "/%P\n" | while read FILE ; do DIR=$(dirname "$FILE" ); cp ."$FILE" ."$DIR""$DIR".snps.consensus.fa;done
+find . -type f -name "snps.consensus.subs.fa" -printf "/%P\n" | while read FILE ; do DIR=$(dirname "$FILE" ); cp ."$FILE" ."$DIR""$DIR".snps.consensus.subs.fa;done
+
+find . -name "*.snps.filt.vcf" -exec cp "{}" "${EMPIRICAL_DATA_DIR}"/0.pairs/HOUSEHOLD_EXAMPLE_A_snippy \;
+find . -name "*.snps.raw.vcf" -exec cp "{}" "${EMPIRICAL_DATA_DIR}"/0.pairs/HOUSEHOLD_EXAMPLE_A_snippy \;
+#find . -name "*.snps.subs.vcf" -exec cp "{}" "${EMPIRICAL_DATA_DIR}"/0.pairs/HOUSEHOLD_EXAMPLE_A_snippy \;
+find . -name "*.snps.bam" -exec cp "{}" "${EMPIRICAL_DATA_DIR}"/0.pairs/HOUSEHOLD_EXAMPLE_A_snippy \;
+find . -name "*.snps.consensus.fa" -exec cp "{}" "${EMPIRICAL_DATA_DIR}"/0.pairs/HOUSEHOLD_EXAMPLE_A_snippy \;
+find . -name "*.snps.consensus.subs.fa" -exec cp "{}" "${EMPIRICAL_DATA_DIR}"/0.pairs/HOUSEHOLD_EXAMPLE_A_snippy \;
+
+
+python ../get_positions.py 500 15
+
+conda activate make_trees
+python "${PHYLOSCANNER_DIR}"/phyloscanner_make_trees.py inputfiles.csv -W $(cat Positions_file_500_15_EXAMPLE_E.bam.fastq_snippy_fastq.snps.filt_EXAMPLE_D.bam.fastq_snippy_fastq.snps.filt.txt) --alignment-of-other-refs KK0981.fasta --pairwise-align-to KK0981 --x-mafft2 mafft --x-raxml 'raxmlHPC-PTHREADS-SSE3 -m GTRCAT -p 16 --no-seq-check'
+
+conda deactivate 
+conda activate phyloscanner
+mkdir analyse_tree_output
+"${PHYLOSCANNER_DIR}"/phyloscanner_analyse_trees.R RAxMLfiles/RAxML_bestTree. analyse_tree_output/myoutput s,20 --outgroupName KK0981 --allowMultiTrans --multifurcationThreshold g --allClassifications --collapsedTrees
+
+
+
+#	average read length with at least one SNP 
+python ../get_positions.py 3000 1	#had to remove the last window because of error overlapping span of reference genome
+conda activate make_trees
+python "${PHYLOSCANNER_DIR}"/phyloscanner_make_trees.py inputfiles.csv -W $(cat Positions_file_3000_1_EXAMPLE_E.bam.fastq_snippy_fastq.snps.filt_EXAMPLE_D.bam.fastq_snippy_fastq.snps.filt.txt) --alignment-of-other-refs KK0981.fasta --pairwise-align-to KK0981 --x-mafft2 mafft --x-raxml 'raxmlHPC-PTHREADS-SSE3 -m GTRCAT -p 16 --no-seq-check'
+
+conda deactivate 
+conda activate phyloscanner
+mkdir analyse_tree_output
+"${PHYLOSCANNER_DIR}"/phyloscanner_analyse_trees.R RAxMLfiles/RAxML_bestTree. analyse_tree_output/myoutput s,1000 --outgroupName KK0981 --allowMultiTrans --multifurcationThreshold g --allClassifications --collapsedTrees
+.
+#	consoliadate into a single folder and replicate for another analysis
+
+
+#	iterate over ws and snp combination for all combos possible
+#	script loop_get_positions.py
+#	used is 
+python loop_get_positions.py > cat_output_loop_get_positions.txt
+mv cat_output_loop_get_positions.txt output_loop_get_positions/
+
+
+
+#	get stats on the bam files only on mapped reads
+for i in *.bam; do 
+samtools coverage $i > 0.bamstats/$i.txt
+done
+
+samtools view -F 4 EXAMPLE_D.bam.fastq_snippy_fastq.snps.bam | cut -f 10 | perl -ne 'chomp;print length($_) . "\n"' | sort | uniq -c > 0.bamstats/EXAMPLE_D_rlengthdist.txt
+samtools view -F 4 EXAMPLE_E.bam.fastq_snippy_fastq.snps.bam | cut -f 10 | perl -ne 'chomp;print length($_) . "\n"' | sort | uniq -c > 0.bamstats/EXAMPLE_E_rlengthdist.txt
+
+samtools view -F 4 EXAMPLE_D.bam.fastq_snippy_fastq.snps.bam | awk '{print length($10)}' | sort -u -o 0.bamstats/EXAMPLE_D.rlengths.txt
+#	average = 5451
+#	median = 4649
+samtools view -F 4 EXAMPLE_E.bam.fastq_snippy_fastq.snps.bam | awk '{print length($10)}' | sort -u -o 0.bamstats/EXAMPLE_E.rlengths.txt
+#	average = 5902
+# 	median = 5027
+
+samtools view EXAMPLE_D.bam.fastq_snippy_fastq.snps.bam | awk '{print length($10)}' | sort -u -o 0.bamstats/EXAMPLE_D.rlengths_unmapped.txt
+
+#	cleaning trees
+#	copy RAxMLfiles_min2tips.R into pair folder then run
+Rscript RAxMLfiles_min2tips.R
+rsync -a RAxMLfiles/ --files-from=list_min2tips.txt RAxMLfiles_min2tips
+mkdir analyse_tree_output_min2tips
+"${PHYLOSCANNER_DIR}"/phyloscanner_analyse_trees.R RAxMLfiles_min2tips/RAxML_bestTree. analyse_tree_output_min2tips/myoutput s,20 --outgroupName KK0981 --allowMultiTrans --multifurcationThreshold g --allClassifications --collapsedTrees
+
+
+
+
+
+
+#	12 September
+#	working on one pair from .bam.fastq
+#	example household wd 
+cd "${EMPIRICAL_DATA_DIR}/EXAMPLE_D"
+
+#	pairs EXAMPLE_D AND EXAMPLE_E
+#	snp-sites for just those two people are 445 snp sites
+
+conda activate make_trees
+python "${PHYLOSCANNER_DIR}"/phyloscanner_make_trees.py inputfiles.csv -AW 3000,0,1 --alignment-of-other-refs KK0981.fasta --pairwise-align-to KK0981 --x-mafft2 mafft --x-raxml 'raxmlHPC-PTHREADS-SSE3 -m GTRCAT -p 16 --no-seq-check'
+!!! DEAD END
+
+#	straight from raw bam files
+#	wd 0.pairs/HOUSEHOLD_EXAMPLE_A_v3
+
+samtools sort -o EXAMPLE_D.sorted.bam EXAMPLE_D.bam
+samtools index EXAMPLE_D.sorted.bam
+samtools sort -o EXAMPLE_E.sorted.bam EXAMPLE_E.bam
+samtools index EXAMPLE_E.sorted.bam
+
+conda activate make_trees
+python "${PHYLOSCANNER_DIR}"/phyloscanner_make_trees.py inputfiles.csv -AW 3000,0,1 --alignment-of-other-refs KK0981.fasta --pairwise-align-to KK0981 --x-mafft2 mafft --x-raxml 'raxmlHPC-PTHREADS-SSE3 -m GTRCAT -p 16 --no-seq-check'
+
+!!! DEAD END
+#	Error trying to read EXAMPLE_E.bam as a bam file with pysam. Quitting.
+#	ValueError: file has no sequences defined (mode='rb') - is it SAM/BAM format? Consider opening with check_sq=False
+
+
+#	raw bam files converted to fastq then reconverted to bam
+#	wd 0.pairs/HOUSEHOLD_EXAMPLE_A_v4
+
+# dir ${EMPIRICAL_DATA_DIR}/pairs/HOUSEHOLD_EXAMPLE_B
+bwa index KK0981.fasta
+gatk CreateSequenceDictionary -R KK0981.fasta
+samtools faidx KK0981.fasta
+ 
+# convert bam to fastq
+samtools bam2fq EXAMPLE_D.bam > EXAMPLE_D.bam.fastq
+samtools bam2fq EXAMPLE_E.bam > EXAMPLE_E.bam.fastq
+
+# generate bam files
+minimap2 -a -x map-pb KK0981.fasta EXAMPLE_D.bam.fastq | samtools sort -o EXAMPLE_D.bam.fastq.bam -
+minimap2 -a -x map-pb KK0981.fasta EXAMPLE_E.bam.fastq | samtools sort -o EXAMPLE_E.bam.fastq.bam -
+
+samtools index EXAMPLE_D.bam.fastq.bam
+samtools index EXAMPLE_E.bam.fastq.bam
+
+conda activate make_trees
+python "${PHYLOSCANNER_DIR}"/phyloscanner_make_trees.py inputfiles.csv -AW 3000,0,1 --alignment-of-other-refs KK0981.fasta --pairwise-align-to KK0981 --x-mafft2 mafft --x-raxml 'raxmlHPC-PTHREADS-SSE3 -m GTRCAT -p 16 --no-seq-check'
+!!! DEAD END
+
+#	wd 0.pairs/HOUSEHOLD_EXAMPLE_A_v5
+minimap2 -ax map-pb KK0981.fasta EXAMPLE_D.bam.fastq > EXAMPLE_D.bam.fastq.aligned.sam
+samtools view -bS -o EXAMPLE_D.bam.fastq.aligned.bam EXAMPLE_D.bam.fastq.aligned.sam
+samtools sort -o EXAMPLE_D.bam.fastq.sorted.bam EXAMPLE_D.bam.fastq.aligned.bam
+samtools index EXAMPLE_D.bam.fastq.sorted.bam
+
+minimap2 -ax map-pb KK0981.fasta EXAMPLE_E.bam.fastq > EXAMPLE_E.bam.fastq.aligned.sam
+samtools view -bS -o EXAMPLE_E.bam.fastq.aligned.bam EXAMPLE_E.bam.fastq.aligned.sam
+samtools sort -o EXAMPLE_E.bam.fastq.sorted.bam EXAMPLE_E.bam.fastq.aligned.bam
+samtools index EXAMPLE_E.bam.fastq.sorted.bam
+
+conda activate make_trees
+python "${PHYLOSCANNER_DIR}"/phyloscanner_make_trees.py inputfiles.csv -AW 3000,0,1 --alignment-of-other-refs KK0981.fasta --pairwise-align-to KK0981 --x-mafft2 mafft --x-raxml 'raxmlHPC-PTHREADS-SSE3 -m GTRCAT -p 16 --no-seq-check'
+
+#	get distribution of read lengths and counts 
+samtools view EXAMPLE_E.bam.fastq.sorted.bam | awk '{print length($10)}' | sort | uniq -c > read.length.distEXAMPLE_E.txt
+samtools view EXAMPLE_D.bam.fastq.sorted.bam | awk '{print length($10)}' | sort | uniq -c > read.length.distEXAMPLE_D
+#

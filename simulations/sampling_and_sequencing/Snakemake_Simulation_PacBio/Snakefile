@@ -1,0 +1,137 @@
+import os
+
+# === Directories ===
+GENOME_DIR = "results/genomes"
+VCF_DIR    = "results/vcf"
+READS_DIR  = "results/reads"
+BAM_DIR    = "results/bam"
+
+# === Rule all ===
+rule all:
+    input:
+        f"{GENOME_DIR}/source.current.fa",
+        f"{GENOME_DIR}/sink.current.fa",
+        f"{VCF_DIR}/source.transmission.vcf.gz",
+        f"{VCF_DIR}/sink.transmission.vcf.gz",
+        f"{VCF_DIR}/source.branch.vcf.gz",
+        f"{VCF_DIR}/sink.branch.vcf.gz",
+        f"{BAM_DIR}/pacbio/source.bam",
+        f"{BAM_DIR}/pacbio/sink.bam"
+
+
+# === Transmission snapshot of source genome ===
+rule snapshot_source_at_transmission:
+    input:
+        ref = config["reference"]
+    output:
+        fa  = f"{GENOME_DIR}/source.transmission.fa",
+        vcf = f"{VCF_DIR}/source.transmission.vcf.gz"
+    shell:
+        """
+        python /workspace/scripts/mutate.py \
+          --ref {input.ref} \
+          --out-fa {output.fa} \
+          --out-vcf {output.vcf} \
+          --mode passthrough \
+          --seed {config[seed]}
+        """
+
+
+# === Transmission to sink genome ===
+rule simulate_transmission_sink:
+    input:
+        ref = config["reference"]
+    output:
+        fa  = f"{GENOME_DIR}/sink.transmission.fa",
+        vcf = f"{VCF_DIR}/sink.transmission.vcf.gz"
+    shell:
+        """
+        python /workspace/scripts/mutate.py \
+          --ref {input.ref} \
+          --out-fa {output.fa} \
+          --out-vcf {output.vcf} \
+          --mode transmission \
+          --config-yaml 'indel_fraction: {config[transmission][indel_fraction]}
+kappa_titv: {config[transmission][kappa_titv]}
+max_indel_len: {config[transmission][max_indel_len]}
+mean_snps: {config[transmission][mean_snps]}' \
+          --seed {config[seed]}
+        """
+
+
+# === Branch evolution (both source and sink) ===
+rule evolve_branch:
+    input:
+        fa = f"{GENOME_DIR}/{{sample}}.transmission.fa"
+    output:
+        fa  = f"{GENOME_DIR}/{{sample}}.current.fa",
+        vcf = f"{VCF_DIR}/{{sample}}.branch.vcf.gz"
+    shell:
+        """
+        python /workspace/scripts/mutate.py \
+          --ref {input.fa} \
+          --out-fa {output.fa} \
+          --out-vcf {output.vcf} \
+          --mode branch \
+          --config-yaml 'mu_year: {config[branch][mu_year]}
+T_days: {config[branch][T_days]}
+allow_indels: {config[branch][allow_indels]}
+kappa_titv: {config[branch][kappa_titv]}
+max_indel_len: {config[branch][max_indel_len]}' \
+          --seed {config[seed]}
+        """
+
+
+# === PacBio read simulation ===
+rule sim_reads_pacbio:
+    input:
+        fa = f"{GENOME_DIR}/{{sample}}.current.fa"
+    output:
+        fq = f"{READS_DIR}/pacbio/{{sample}}/{{sample}}.fq.gz"
+    params:
+        model       = "/usr/local/share/pbsim/data/P6C4.model",
+        mean_length = config["pacbio"]["mean_length"],
+        coverage    = config["pacbio"]["coverage"],
+        seed        = config["seed"]
+    shell:
+        r"""
+        mkdir -p {READS_DIR}/pacbio/{wildcards.sample}
+
+        # Run PBSIM (model-based)
+        pbsim \
+          --hmm_model {params.model} \
+          --depth {params.coverage} \
+          --length-mean {params.mean_length} \
+          --seed {params.seed} \
+          --prefix {READS_DIR}/pacbio/{wildcards.sample}/{wildcards.sample} \
+          {input.fa}
+
+        # Merge chunks and compress
+        cat {READS_DIR}/pacbio/{wildcards.sample}/{wildcards.sample}_*.fastq > \
+            {READS_DIR}/pacbio/{wildcards.sample}/{wildcards.sample}.fq
+
+        gzip -f {READS_DIR}/pacbio/{wildcards.sample}/{wildcards.sample}.fq
+        touch {output.fq}
+        """
+
+
+# === PacBio alignment using minimap2 ===
+rule align_pacbio:
+    input:
+        fq = f"{READS_DIR}/pacbio/{{sample}}/{{sample}}.fq.gz"
+    output:
+        bam = f"{BAM_DIR}/pacbio/{{sample}}.bam"
+    threads: config["threads"]
+    shell:
+        """
+        mkdir -p {BAM_DIR}/pacbio
+        [ -f {config[reference]}.mmi ] || minimap2 -d {config[reference]}.mmi {config[reference]}
+        [ -f {config[reference]}.fai ] || samtools faidx {config[reference]}
+
+        # Align reads (keep SEQ + QUAL for Phyloscanner compatibility)
+        minimap2 -t {threads} -ax map-pb {config[reference]} {input.fq} | \
+            samtools view -bS - | \
+            samtools sort -@ {threads} -o {output.bam} -
+
+        samtools index {output.bam}
+        """

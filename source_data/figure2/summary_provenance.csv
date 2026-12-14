@@ -1,0 +1,14 @@
+pair_id,original_location,recovery_method,evaluated_trees
+01_07,01_07.tar.gz:01_07/01_07_unfiltered/myoutput_hostRelationshipSummary.csv,Transcribed from original CSV terminal output; sample labels pseudonymised,2353
+02_08,02_08.tar.gz:02_08/02_08_filtered/myoutput_hostRelationshipSummary.csv,Transcribed from original CSV terminal output; sample labels pseudonymised,1363
+03_18,03_18.tar.gz:03_18/03_18_filtered/myoutput_hostRelationshipSummary.csv,Transcribed from original CSV terminal output; sample labels pseudonymised,1154
+04_21,04_21.tar.gz:04_21/04_21_filtered/myoutput_hostRelationshipSummary.csv,Transcribed from original CSV terminal output; sample labels pseudonymised,1263
+05_06,05_06.tar.gz:05_06/05_06_filtered/myoutput_hostRelationshipSummary.csv,Transcribed from original CSV terminal output; sample labels pseudonymised,555
+09_23,09_23.tar.gz:09_23/09_23_filtered/myoutput_hostRelationshipSummary.csv,Transcribed from original CSV terminal output; sample labels pseudonymised,729
+10_11,10_11.tar.gz:10_11/10_11_filtered/myoutput_hostRelationshipSummary.csv,Transcribed from original CSV terminal output; sample labels pseudonymised,1515
+12_13,12_13.tar.gz:12_13/12_13_filtered/myoutput_hostRelationshipSummary.csv,Transcribed from original CSV terminal output; sample labels pseudonymised,1380
+19_20,19_20.tar.gz:19_20/19_20_filtered/myoutput_hostRelationshipSummary.csv,Transcribed from original CSV terminal output; sample labels pseudonymised,496
+22_24,22_24.tar.gz:22_24/22_24_filtered/myoutput_hostRelationshipSummary.csv,Transcribed from original CSV terminal output; sample labels pseudonymised,900
+25_26,25_26.tar.gz:25_26/25_26_filtered/myoutput_hostRelationshipSummary.csv,Transcribed from original CSV terminal output; sample labels pseudonymised,1218
+14_16,empirical_phyloscanner_rerun/14_16/myoutput_hostRelationshipSummary.csv,Transcribed from original CSV terminal output; sample labels pseudonymised,2548
+15_17,empirical_phyloscanner_rerun/15_17/myoutput_hostRelationshipSummary.csv,Transcribed from original CSV terminal output; sample labels pseudonymised,2596

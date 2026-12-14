@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+.venv/
+reproduced/
+*.bam
+*.bai
+*.cram
+*.fastq
+*.fastq.gz
+*.fq
+*.fq.gz
+*.out
+*.err
+simulation_work/
+
+# Generated figure renderings (retain source data and plotting scripts)
+/validation/**/*.pdf
+/validation/**/*.png
+/validation/**/*.svg

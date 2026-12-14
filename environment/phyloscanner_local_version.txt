@@ -1,0 +1,13 @@
+Local Phyloscanner checkout
+HPC version not independently verified.
+
+git rev-parse HEAD
+fbbfd547949571f2fff4d3dafb8512b8445f778f
+
+git status --short
+ M phyloflows/.DS_Store
+
+git remote -v
+origin	https://github.com/BDI-pathogens/phyloscanner.git (fetch)
+origin	https://github.com/BDI-pathogens/phyloscanner.git (push)
+

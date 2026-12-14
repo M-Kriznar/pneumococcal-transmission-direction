@@ -1,0 +1,7 @@
+host.1,host.2,ancestry,ancestry.tree.count,both.exist,fraction,any.relationship.tree.count
+SAMPLE_19_aligned_filtered,SAMPLE_20_aligned_filtered,complex,430,496,430/496,496
+SAMPLE_19_aligned_filtered,SAMPLE_20_aligned_filtered,multiTrans,19,496,19/496,496
+SAMPLE_19_aligned_filtered,SAMPLE_20_aligned_filtered,noAncestry,1,496,1/496,496
+SAMPLE_19_aligned_filtered,SAMPLE_20_aligned_filtered,trans,8,496,8/496,496
+SAMPLE_20_aligned_filtered,SAMPLE_19_aligned_filtered,multiTrans,30,496,30/496,496
+SAMPLE_20_aligned_filtered,SAMPLE_19_aligned_filtered,trans,8,496,8/496,496

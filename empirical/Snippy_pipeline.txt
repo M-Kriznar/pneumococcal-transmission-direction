@@ -1,0 +1,149 @@
+Chunk 1: SNIPPY Runs
+Purpose:
+
+Run snippy to align paired-end reads to a reference genome and output BAM, VCF, and aligned FASTA files.
+Input:
+
+Paired-end reads (*_R1.fastq.gz and *_R2.fastq.gz).
+Reference genome (KK0981.fasta).
+Dependencies:
+
+Snippy installed and in your $PATH.
+Script:
+
+for i in `ls -1 *R1*.fastq.gz | sed 's/\_R1.fastq.gz//'`; do 
+    snippy --cpus 16 --outdir ${i}_snps --ref KK0981.fasta --R1 ${i}_R1.fastq.gz --R2 ${i}_R2.fastq.gz
+done
+Output:
+
+Each paired-end dataset will create a folder named <sample>_snps containing:
+snps.bam (aligned reads),
+snps.raw.vcf (unfiltered variants),
+snps.aligned.fa (aligned consensus).
+Chunk 2: Organizing SNIPPY Output
+Purpose:
+
+Consolidate all *_snps directories into a snippy/ folder for easier management.
+Input:
+
+All <sample>_snps directories created in the previous step.
+Dependencies:
+
+None.
+Script:
+
+mkdir snippy
+mv *_snps snippy
+cd snippy
+Output:
+
+All *_snps directories moved into the snippy/ folder.
+Chunk 3: Renaming SNIPPY Output
+Purpose:
+
+Rename SNIPPY output files to include the sample name in their filename for clarity and organization.
+Input:
+
+Files inside the snippy/ directory: snps.bam, snps.filt.vcf, snps.raw.vcf, snps.aligned.fa.
+Dependencies:
+
+find and cp.
+Script:
+
+mkdir analyze_snippy
+find . -type f -name "snps.bam" -printf "/%P\n" | while read FILE; do 
+    DIR=$(dirname "$FILE")
+    cp ."$FILE" ."$DIR"/"$DIR".snps.bam
+done
+find . -name "*.snps.bam" -exec cp "{}" analyze_snippy \;
+
+find . -type f -name "snps.filt.vcf" -printf "/%P\n" | while read FILE; do 
+    DIR=$(dirname "$FILE")
+    cp ."$FILE" ."$DIR"/"$DIR".snps.filt.vcf
+done
+find . -name "*.snps.filt.vcf" -exec cp "{}" analyze_snippy \;
+
+find . -type f -name "snps.raw.vcf" -printf "/%P\n" | while read FILE; do 
+    DIR=$(dirname "$FILE")
+    cp ."$FILE" ."$DIR"/"$DIR".snps.raw.vcf
+done
+find . -name "*.snps.raw.vcf" -exec cp "{}" analyze_snippy \;
+
+find . -type f -name "snps.aligned.fa" -printf "/%P\n" | while read FILE; do 
+    DIR=$(dirname "$FILE")
+    cp ."$FILE" ."$DIR"/"$DIR".snps.aligned.fa
+done
+find . -name "*.snps.aligned.fa" -exec cp "{}" analyze_snippy \;
+Output:
+
+All renamed files are copied into analyze_snippy/.
+Chunk 4: SNP Frequency Plots
+Purpose:
+
+Filter snps.raw.vcf files for high-confidence SNPs, normalize them, and generate SNP frequency plots using an R script.
+Input:
+
+snps.raw.vcf files (from the analyze_snippy/ folder).
+Reference genome (KK0981.fasta).
+R script (analyse_snp_freq_gatk_ed.R).
+Dependencies:
+
+bcftools, vt, R, parallel.
+Script:
+
+cd analyze_snippy
+
+# Filter and normalize VCFs
+for i in *raw.vcf; do
+    name="${i%.*}"
+    i_output="${name}.filt2.vcf"
+    bcftools view --include 'FMT/GT="1/1" && QUAL>=100 && FMT/DP>=10 && (FMT/AO)/(FMT/DP)>=0' $i | \
+        vt normalize -r "${REFERENCE_FASTA}" - > $i_output
+done
+
+# Compress and index VCFs
+parallel bgzip ::: *.filt2.vcf
+parallel tabix -f -p vcf ::: *.filt2.vcf.gz
+
+# Generate plots
+mkdir snp_frequency_out
+for i in *.filt2.vcf.gz; do
+    Rscript "${SNP_ANALYSIS_SCRIPT}" --vcf $i \
+        --genome-plot snp_frequency_out/${i}.gp.pdf \
+        --density-plot snp_frequency_out/${i}.dp.pdf
+done
+Output:
+
+Filtered and normalized VCFs (*.filt2.vcf.gz).
+SNP frequency plots (genome and density plots) in snp_frequency_out/.
+Chunk 5: Tree Reconstruction
+Purpose:
+
+Create a phylogenetic tree from aligned FASTA files using snp-sites and FastTree.
+Input:
+
+*.aligned.fa files (from the analyze_snippy/ folder).
+Dependencies:
+
+awk, snp-sites, FastTree.
+Script:
+
+mkdir fa_renamed
+
+# Rename FASTA headers
+for i in *.aligned.fa; do
+    awk '/^>/ {gsub(/.fa(sta)?$/,"",FILENAME);printf(">%s\n",FILENAME);next;} {print}' $i > fa_renamed/${i}
+done
+
+# Concatenate all FASTAs into one
+cd fa_renamed
+cat *.fa > aligned.fasta
+
+# Extract SNPs and build the tree
+snp-sites aligned.fasta -o aligned.snps.fasta
+fasttree -nt -gtr < aligned.snps.fasta > snps.tree
+Output:
+
+Concatenated alignment (aligned.fasta).
+SNP-only alignment (aligned.snps.fasta).
+Phylogenetic tree (snps.tree).

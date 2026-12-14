@@ -1,0 +1,2 @@
+macOS-14.6-arm64-i386-64bit
+Python 3.12.7

@@ -1,0 +1,59 @@
+#!/bin/bash
+
+# Set up the directories to store output files
+mkdir -p kraken
+mkdir -p snippy
+mkdir -p fa_renamed
+
+# Check if required input files exist
+echo "Checking for input files..."
+if ! ls *_1.fastq.gz > /dev/null; then
+    echo "Error: No forward read files (_1.fastq.gz) found. Please ensure files are in the directory."
+    exit 1
+fi
+
+if ! ls *_2.fastq.gz > /dev/null; then
+    echo "Error: No reverse read files (_2.fastq.gz) found. Please ensure files are in the directory."
+    exit 1
+fi
+
+if [ ! -f "KK0981.fasta" ]; then
+    echo "Error: Reference genome (KK0981.fasta) not found."
+    exit 1
+fi
+
+if [ ! -f "NexteraPE-PE.fa" ]; then
+    echo "Error: Adapter sequence file (NexteraPE-PE.fa) not found."
+    exit 1
+fi
+
+echo "All required files are present. Proceeding with the pipeline..."
+
+### 1. TRIMMOMATIC ###
+# Input: Raw FASTQ files (R1 and R2)
+# Output: Trimmed paired-end reads
+
+echo "Starting Trimmomatic..."
+
+for i in `ls -1 *_1.fastq.gz | sed 's/_1.fastq.gz//'`; do
+    echo "------Trimming $i------"
+    if [ ! -f "$i"_1.fastq.gz ] || [ ! -f "$i"_2.fastq.gz ]; then
+        echo "Error: Missing paired-end files for $i. Skipping this sample."
+        continue
+    fi
+    trimmomatic PE -phred33 $i"_1.fastq.gz" $i"_2.fastq.gz" \
+        $i"_1_paired.fq.gz" $i"_1_unpaired.fq.gz" \
+        $i"_2_paired.fq.gz" $i"_2_unpaired.fq.gz" \
+        ILLUMINACLIP:./NexteraPE-PE.fa:2:30:10 SLIDINGWINDOW:3:20 AVGQUAL:15
+    if [ $? -ne 0 ]; then
+        echo "Error: Trimmomatic failed for $i."
+        exit 1
+    fi
+done
+
+echo "Trimmomatic completed successfully."
+
+
+
+
+-------------

@@ -1,0 +1,38 @@
+# --- Input ---
+reference: /workspace/reference.fasta
+seed: 1337
+
+# --- NEW: within-host / clones ---
+within_host:
+  source_clones: 8
+  sink_clones: 3
+  source_pre_days: 30
+
+# --- Transmission model ---
+transmission:
+  mean_snps: 2
+  indel_fraction: 0.01
+  max_indel_len: 3
+  kappa_titv: 3.0
+  bottleneck_size: 1
+
+# --- Branch evolution ---
+branch:
+  mu_year: 1.0e-6
+  T_days: 10
+  allow_indels: false
+  kappa_titv: 3.0
+  max_indel_len: 5
+
+# --- Read simulation ---
+platforms: ["pacbio"]
+pacbio:
+  model: "RSII"
+  mean_length: 15000
+  coverage: 200
+
+# --- Mapping ---
+map_to: input
+
+# --- Performance ---
+threads: 4

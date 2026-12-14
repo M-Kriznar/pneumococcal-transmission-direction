@@ -1,0 +1,74 @@
+EMPIRICAL PAIRWISE RESULTS SUMMARY
+================================================================================
+Files processed: 13
+
+OVERALL PERFORMANCE ACROSS PAIRS
+--------------------------------------------------------------------------------
+Mean support_fraction_of_relationship_trees: 0.0546
+Mean oppose_fraction_of_relationship_trees: 0.0355
+Mean ambiguous_fraction_of_relationship_trees: 0.9100
+Mean support_fraction_directional_only: 0.5739
+Mean net_direction_score: 0.1477
+Mean prediction_strength_abs: 0.3874
+
+PAIR-LEVEL MAJORITY CALLS
+--------------------------------------------------------------------------------
+Pairs favoring putative direction: 9
+Pairs favoring reverse direction: 4
+Ties: 0
+
+STRONGEST SUPPORT FOR PUTATIVE DIRECTION
+--------------------------------------------------------------------------------
+03_18 (source=03, sink=18): support_fraction_directional_only=0.8737, net_direction_score=0.7474, directional_tree_count=95, ambiguous_fraction=0.9177
+22_24 (source=24, sink=22): support_fraction_directional_only=0.8598, net_direction_score=0.7196, directional_tree_count=107, ambiguous_fraction=0.8811
+14_16 (source=16, sink=14): support_fraction_directional_only=0.7251, net_direction_score=0.4501, directional_tree_count=411, ambiguous_fraction=0.8387
+04_21 (source=21, sink=04): support_fraction_directional_only=0.6986, net_direction_score=0.3973, directional_tree_count=73, ambiguous_fraction=0.9422
+02_08 (source=02, sink=08): support_fraction_directional_only=0.6724, net_direction_score=0.3448, directional_tree_count=58, ambiguous_fraction=0.9574
+01_07 (source=07, sink=01): support_fraction_directional_only=0.6618, net_direction_score=0.3235, directional_tree_count=204, ambiguous_fraction=0.9133
+05_06 (source=06, sink=05): support_fraction_directional_only=0.6066, net_direction_score=0.2131, directional_tree_count=61, ambiguous_fraction=0.8901
+19_20 (source=20, sink=19): support_fraction_directional_only=0.5846, net_direction_score=0.1692, directional_tree_count=65, ambiguous_fraction=0.8690
+15_17 (source=17, sink=15): support_fraction_directional_only=0.5565, net_direction_score=0.1130, directional_tree_count=345, ambiguous_fraction=0.8671
+25_26 (source=25, sink=26): support_fraction_directional_only=0.4386, net_direction_score=-0.1228, directional_tree_count=57, ambiguous_fraction=0.9532
+
+STRONGEST SUPPORT FOR REVERSE DIRECTION
+--------------------------------------------------------------------------------
+10_11 (source=11, sink=10): support_fraction_directional_only=0.1364, net_direction_score=-0.7273, directional_tree_count=66, ambiguous_fraction=0.9564
+09_23 (source=23, sink=09): support_fraction_directional_only=0.2921, net_direction_score=-0.4157, directional_tree_count=89, ambiguous_fraction=0.8779
+12_13 (source=13, sink=12): support_fraction_directional_only=0.3542, net_direction_score=-0.2917, directional_tree_count=48, ambiguous_fraction=0.9652
+25_26 (source=25, sink=26): support_fraction_directional_only=0.4386, net_direction_score=-0.1228, directional_tree_count=57, ambiguous_fraction=0.9532
+15_17 (source=17, sink=15): support_fraction_directional_only=0.5565, net_direction_score=0.1130, directional_tree_count=345, ambiguous_fraction=0.8671
+19_20 (source=20, sink=19): support_fraction_directional_only=0.5846, net_direction_score=0.1692, directional_tree_count=65, ambiguous_fraction=0.8690
+05_06 (source=06, sink=05): support_fraction_directional_only=0.6066, net_direction_score=0.2131, directional_tree_count=61, ambiguous_fraction=0.8901
+01_07 (source=07, sink=01): support_fraction_directional_only=0.6618, net_direction_score=0.3235, directional_tree_count=204, ambiguous_fraction=0.9133
+02_08 (source=02, sink=08): support_fraction_directional_only=0.6724, net_direction_score=0.3448, directional_tree_count=58, ambiguous_fraction=0.9574
+04_21 (source=21, sink=04): support_fraction_directional_only=0.6986, net_direction_score=0.3973, directional_tree_count=73, ambiguous_fraction=0.9422
+
+MOST AMBIGUOUS PAIRS
+--------------------------------------------------------------------------------
+12_13 (source=13, sink=12): ambiguous_fraction=0.9652, directional_tree_count=48, support_fraction_directional_only=0.3542
+02_08 (source=02, sink=08): ambiguous_fraction=0.9574, directional_tree_count=58, support_fraction_directional_only=0.6724
+10_11 (source=11, sink=10): ambiguous_fraction=0.9564, directional_tree_count=66, support_fraction_directional_only=0.1364
+25_26 (source=25, sink=26): ambiguous_fraction=0.9532, directional_tree_count=57, support_fraction_directional_only=0.4386
+04_21 (source=21, sink=04): ambiguous_fraction=0.9422, directional_tree_count=73, support_fraction_directional_only=0.6986
+03_18 (source=03, sink=18): ambiguous_fraction=0.9177, directional_tree_count=95, support_fraction_directional_only=0.8737
+01_07 (source=07, sink=01): ambiguous_fraction=0.9133, directional_tree_count=204, support_fraction_directional_only=0.6618
+05_06 (source=06, sink=05): ambiguous_fraction=0.8901, directional_tree_count=61, support_fraction_directional_only=0.6066
+22_24 (source=24, sink=22): ambiguous_fraction=0.8811, directional_tree_count=107, support_fraction_directional_only=0.8598
+09_23 (source=23, sink=09): ambiguous_fraction=0.8779, directional_tree_count=89, support_fraction_directional_only=0.2921
+
+LEAST AMBIGUOUS PAIRS
+--------------------------------------------------------------------------------
+14_16 (source=16, sink=14): ambiguous_fraction=0.8387, directional_tree_count=411, support_fraction_directional_only=0.7251
+15_17 (source=17, sink=15): ambiguous_fraction=0.8671, directional_tree_count=345, support_fraction_directional_only=0.5565
+19_20 (source=20, sink=19): ambiguous_fraction=0.8690, directional_tree_count=65, support_fraction_directional_only=0.5846
+09_23 (source=23, sink=09): ambiguous_fraction=0.8779, directional_tree_count=89, support_fraction_directional_only=0.2921
+22_24 (source=24, sink=22): ambiguous_fraction=0.8811, directional_tree_count=107, support_fraction_directional_only=0.8598
+05_06 (source=06, sink=05): ambiguous_fraction=0.8901, directional_tree_count=61, support_fraction_directional_only=0.6066
+01_07 (source=07, sink=01): ambiguous_fraction=0.9133, directional_tree_count=204, support_fraction_directional_only=0.6618
+03_18 (source=03, sink=18): ambiguous_fraction=0.9177, directional_tree_count=95, support_fraction_directional_only=0.8737
+04_21 (source=21, sink=04): ambiguous_fraction=0.9422, directional_tree_count=73, support_fraction_directional_only=0.6986
+25_26 (source=25, sink=26): ambiguous_fraction=0.9532, directional_tree_count=57, support_fraction_directional_only=0.4386
+
+DATA QUALITY / INCONSISTENCY CHECKS
+--------------------------------------------------------------------------------
+No obvious consistency problems detected.
