@@ -305,3 +305,14 @@ python "${PHYLOSCANNER_DIR}"/phyloscanner_make_trees.py inputfiles.csv -AW 3000,
 samtools view EXAMPLE_E.bam.fastq.sorted.bam | awk '{print length($10)}' | sort | uniq -c > read.length.distEXAMPLE_E.txt
 samtools view EXAMPLE_D.bam.fastq.sorted.bam | awk '{print length($10)}' | sort | uniq -c > read.length.distEXAMPLE_D
 #
+
+# Empirical analysis: 500 bp windows with 250 bp overlap
+# Command used for the October 2026 corrected-pair reruns.
+
+python2 "${PHYLOSCANNER_DIR}/phyloscanner_make_trees.py" \
+    InputFileList.csv \
+    --auto-window-params 500,-250,1,2148476 \
+    --alignment-of-other-refs KK0981.fasta \
+    --pairwise-align-to AP017971.1 \
+    --x-mafft2 "mafft --thread 12 --quiet" \
+    --output-dir phylo_results
